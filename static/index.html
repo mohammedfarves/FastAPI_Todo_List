@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>FastAPI Todo App</title>
+  <style>
+    /* ===== App Layout ===== */
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: linear-gradient(135deg, #74ebd5 0%, #9face6 100%);
+      min-height: 100vh;
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 40px 20px;
+    }
+
+    .app-container {
+      background: white;
+      width: 100%;
+      max-width: 600px;
+      border-radius: 20px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+      padding: 30px 25px 40px;
+      animation: fadeIn 0.5s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    h1 {
+      text-align: center;
+      color: #333;
+      margin-bottom: 25px;
+    }
+
+    /* ===== Form Styling ===== */
+    form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    input {
+      flex: 1;
+      padding: 10px;
+      border: 2px solid #ccc;
+      border-radius: 8px;
+      transition: border 0.2s;
+    }
+
+    input:focus {
+      border-color: #0078ff;
+      outline: none;
+    }
+
+    button {
+      background: #0078ff;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    button:hover {
+      background: #005fcc;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    /* ===== Search Box ===== */
+    .search-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    /* ===== Todo List ===== */
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    li {
+      background: #f9f9f9;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      padding: 15px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    li:hover {
+      transform: scale(1.01);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .todo-info {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .id {
+      font-size: 0.8rem;
+      color: #888;
+    }
+
+    .title {
+      font-weight: 600;
+      color: #333;
+    }
+
+    .done {
+      text-decoration: line-through;
+      color: #999;
+    }
+
+    /* ===== Action Buttons ===== */
+    .actions button {
+      margin-left: 8px;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+      border-radius: 6px;
+    }
+
+    .btn-delete {
+      background-color: #ff4d4d;
+    }
+    .btn-delete:hover {
+      background-color: #d93636;
+    }
+
+    .btn-edit {
+      background-color: #ffa500;
+    }
+    .btn-edit:hover {
+      background-color: #e69500;
+    }
+
+    .btn-done {
+      background-color: #28a745;
+    }
+    .btn-done:hover {
+      background-color: #218838;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <h1>✅ My Todo App</h1>
+
+    <!-- Add / Update Todo -->
+    <form id="todo-form" onsubmit="return addOrUpdateTodo(event)">
+      <input type="hidden" id="todo-id">
+      <input type="text" id="title" placeholder="Enter todo title" required>
+      <input type="text" id="description" placeholder="Enter description">
+      <button type="submit">Add</button>
+    </form>
+
+    <!-- Search Todo by ID -->
+    <div class="search-box">
+      <input type="number" id="search-id" placeholder="Search by Todo ID">
+      <button onclick="getTodoById()">Search</button>
+    </div>
+
+    <ul id="todo-list"></ul>
+  </div>
+
+  <script>
+    const API_URL = "http://127.0.0.1:8000";
+    const list = document.getElementById("todo-list");
+    const titleInput = document.getElementById("title");
+    const descInput = document.getElementById("description");
+    const idInput = document.getElementById("todo-id");
+    const formBtn = document.querySelector("form button");
+
+    // Load Todos
+    async function loadTodos() {
+      const res = await fetch(`${API_URL}/todos`);
+      const todos = await res.json();
+      list.innerHTML = "";
+      todos.forEach(todo => renderTodoItem(todo));
+    }
+
+    // Render Single Todo
+    function renderTodoItem(todo) {
+      const li = document.createElement("li");
+      li.innerHTML = `
+        <div class="todo-info">
+          <span class="id">#${todo.id}</span>
+          <span class="title ${todo.completed ? 'done' : ''}">
+            ${todo.title}
+          </span>
+          <small>${todo.description || ""}</small>
+        </div>
+        <div class="actions">
+          <button class="btn-done" onclick="toggleComplete(${todo.id}, ${todo.completed})">
+            ${todo.completed ? "Undo" : "Done"}
+          </button>
+          <button class="btn-edit" onclick="editTodo(${todo.id}, '${todo.title}', '${todo.description || ''}')">
+            Edit
+          </button>
+          <button class="btn-delete" onclick="deleteTodo(${todo.id})">
+            Delete
+          </button>
+        </div>
+      `;
+      list.appendChild(li);
+    }
+
+    // Add or Update Todo
+    async function addOrUpdateTodo(event) {
+      event.preventDefault();
+      const id = idInput.value;
+      const title = titleInput.value.trim();
+      const description = descInput.value.trim();
+      if (!title) return alert("Title required!");
+
+      const payload = { title, description, completed: false };
+      if (id) {
+        await fetch(`${API_URL}/todos/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        formBtn.textContent = "Add";
+        idInput.value = "";
+      } else {
+        await fetch(`${API_URL}/todos`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      }
+      titleInput.value = "";
+      descInput.value = "";
+      loadTodos();
+    }
+
+    // Toggle Complete
+    async function toggleComplete(id, completed) {
+      await fetch(`${API_URL}/todos/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ completed: !completed }),
+      });
+      loadTodos();
+    }
+
+    // Edit Todo
+    function editTodo(id, title, description) {
+      idInput.value = id;
+      titleInput.value = title;
+      descInput.value = description;
+      formBtn.textContent = "Update";
+      titleInput.focus();
+    }
+
+    // Delete Todo
+    async function deleteTodo(id) {
+      if (confirm(`Delete todo #${id}?`)) {
+        await fetch(`${API_URL}/todos/${id}`, { method: "DELETE" });
+        loadTodos();
+      }
+    }
+
+    // Get Todo by ID
+    async function getTodoById() {
+      const id = document.getElementById("search-id").value.trim();
+      if (!id) return alert("Enter an ID!");
+      const res = await fetch(`${API_URL}/todos/${id}`);
+      if (!res.ok) return alert("Todo not found!");
+      const todo = await res.json();
+      list.innerHTML = "";
+      renderTodoItem(todo);
+    }
+
+    loadTodos(); // initial load
+  </script>
+</body>
+</html>
